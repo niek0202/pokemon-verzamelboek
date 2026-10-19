@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#161c4a">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RMxDrPnWvBCSyeac4VxfEJwjE1Qh872UaSKNRG0IgZo='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://assets.tcgdex.net data: blob:; connect-src https://api.tcgdex.net; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3AlCxuHRcEqjlrU/tpdGZ7dl2IfLGzzeoMinE65ytcU='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://assets.tcgdex.net data: blob:; connect-src https://api.tcgdex.net; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Verzamelboek">
@@ -269,6 +269,32 @@ h2{font-family:var(--disp);font-weight:400;font-size:1.8rem;margin:18px 4px 6px}
 .bactions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .bactions button{border:0;border-radius:12px;padding:9px 14px;font-weight:800;background:var(--night2);color:#fff;box-shadow:0 3px 0 var(--night)}
 .bactions button.lite{background:var(--sleeve);color:var(--ink);box-shadow:inset 0 0 0 3px var(--line)}
+/* ---------- lijst maken ---------- */
+.misbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.misbar h2{margin-bottom:6px}
+.listbtn{border:0;border-radius:14px;padding:10px 16px;font-weight:800;background:var(--night2);color:#fff;box-shadow:0 3px 0 var(--night);display:flex;align-items:center;gap:8px}
+.opt{display:flex;align-items:center;gap:10px;margin:14px 2px 0;font-weight:700}
+.opt input{width:24px;height:24px;accent-color:var(--ok)}
+.prog{height:14px;border-radius:7px;background:var(--sleeve);box-shadow:inset 0 0 0 2px var(--line);overflow:hidden;margin-top:14px}
+.prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{background:#fff!important;color:#000!important}
+  :root{padding:0!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;font-family:"Baloo 2",Arial,sans-serif;font-size:10.5pt;color:#000}
+  #printArea h1{font-size:16pt;margin:0 0 2pt}
+  #printArea .sub{margin:0 0 8pt;color:#444}
+  #printArea h2{font-size:12pt;margin:10pt 0 4pt;padding-bottom:2pt;border-bottom:1.5pt solid #000;break-after:avoid}
+  #printArea .pl{columns:3;column-gap:8mm}
+  #printArea .it{display:flex;align-items:center;gap:6px;break-inside:avoid;padding:2.5pt 0;border-bottom:.5pt solid #ccc}
+  #printArea .box{width:11pt;height:11pt;border:1.2pt solid #000;border-radius:2pt;flex:0 0 auto}
+  #printArea img{width:24pt;height:33pt;object-fit:cover;border-radius:2pt;flex:0 0 auto}
+  #printArea .ph{width:24pt;height:33pt;border:.5pt dashed #999;border-radius:2pt;flex:0 0 auto}
+  #printArea .no{color:#555;font-size:9pt}
+  #printArea.noimg .it{padding:1.5pt 0}
+}
 /* ---------- snel veel (bulk) ---------- */
 .modes{display:flex;gap:6px;background:var(--sleeve);border-radius:16px;padding:5px;box-shadow:var(--shadow);margin:12px 0 4px;max-width:520px}
 .modes button{flex:1;border:0;border-radius:12px;padding:8px 10px;font-weight:800;font-size:1.05rem;background:transparent;color:var(--soft)}
@@ -415,6 +441,7 @@ h2{font-family:var(--disp);font-weight:400;font-size:1.8rem;margin:18px 4px 6px}
   </main>
 </div>
 
+<div id="printArea" aria-hidden="true"></div>
 <div class="scrim" id="scrim" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 <div class="reveal" id="reveal" hidden aria-live="polite"></div>
@@ -731,7 +758,8 @@ function renderBoek(onlyMissing){
     if(checkOnly) root.append(el("p",{class:"hint"},"Deze zijn snel toegevoegd. Tik erop en kies de echte kaart, of tik op ‘Klopt’."));
   }
   if(onlyMissing){
-    root.append(el("h2",{},"Deze moet je nog vangen"));
+    root.append(el("div",{class:"misbar"}, el("h2",{},"Deze moet je nog vangen"),
+      el("button",{class:"listbtn press",onclick:openList}, "📋 Lijst maken")));
     root.append(el("p",{class:"hint"}, region ? "Kies hierboven een andere regio om verder te kijken." : "Tip: kies hierboven een regio, dan is de lijst korter."));
   }
   let any = false, foundCount = 0;
@@ -860,6 +888,85 @@ function openPanel(n, search){
                 .catch(() => { if(cardsState.n===n){ cardsState = {n, status:"error", list:[]}; if(panelN===n) renderCards(); } });
   }
 }
+/* ---------- lijst van wat nog mist (afdrukken / PDF / tekst) ---------- */
+let listImg = true, listBusy = false;
+function missingNums(){ const out = []; for(let n=1;n<=1025;n++) if(inRegion(n) && matches(n) && !has(n)) out.push(n); return out; }
+function listScope(){ return (region ? REGIONS[region-1] : "alle regio's") + (filterQ ? ", gefilterd op ‘" + document.getElementById("fq").value.trim() + "’" : ""); }
+function openList(){ panelMode = "list"; panelN = 0; renderList(); document.getElementById("scrim").hidden = false; }
+function renderList(){
+  const p = document.getElementById("panel"); p.innerHTML = "";
+  const nums = missingNums(), todo = nums.filter(n => !(n in preview)).length;
+  const cb = el("input",{type:"checkbox"}); cb.checked = listImg; cb.addEventListener("change", () => { listImg = cb.checked; renderList(); });
+  p.append(el("div",{class:"phead",style:"--t1:#2a2f86;--t2:#161c4a"}, el("div",{}, el("h3",{},"Lijst maken"), el("p",{}, nums.length + " Pokémon die je nog mist (" + listScope() + ")")),
+    el("button",{class:"close press","aria-label":"Sluiten",onclick:closePanel},"×")));
+  const bk = el("div",{class:"bk"});
+  bk.append(el("p",{},"Een lijst met een vakje om af te vinken, nummer en naam. Handig om mee te nemen naar de winkel of om te ruilen."),
+    el("label",{class:"opt"}, cb, "Met klein plaatje"));
+  if(listImg && todo) bk.append(el("p",{}, todo > 250 ? "Er moeten nog " + todo + " plaatjes opgehaald worden. Dat kan een paar minuten duren. Tip: kies eerst een regio, dan is de lijst korter." : "Er worden eerst nog " + todo + " plaatjes opgehaald."));
+  bk.append(el("div",{class:"prog",id:"lprog",hidden:""}, el("i",{})), el("p",{id:"lstat"}),
+    el("button",{class:"big press",id:"lprint",onclick:()=>makeList(nums)}, "Afdrukken of opslaan als PDF"),
+    el("button",{class:"big alt press",onclick:()=>copyList(nums)}, "Kopieer als tekst"),
+    el("p",{},"Bij afdrukken kies je in het printvenster ook ‘Opslaan als PDF’ om hem te bewaren of door te sturen."));
+  if(!nums.length){ bk.querySelector("#lprint").disabled = true; }
+  p.append(bk);
+}
+async function fillPreviews(nums, onStep){
+  const todo = nums.filter(n => !(n in preview)); let done = 0, failed = false, i = 0;
+  async function worker(){ while(i < todo.length && !failed){ const n = todo[i++];
+    try{ preview[n] = await previewCard(n); }catch(e){ failed = true; }
+    done++; onStep(done, todo.length); } }
+  onStep(0, todo.length);
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  savePreview(); return !failed;
+}
+async function makeList(nums){
+  if(listBusy || !nums.length) return; listBusy = true;
+  const btn = document.getElementById("lprint"), stat = document.getElementById("lstat"), prog = document.getElementById("lprog");
+  try{
+    btn.disabled = true;
+    let ok = true;
+    if(listImg && nums.some(n => !(n in preview))){
+      prog.hidden = false;
+      ok = await fillPreviews(nums, (d,tot) => { prog.firstChild.style.width = (tot ? d/tot*100 : 100) + "%"; stat.textContent = "Plaatjes ophalen: " + d + " van " + tot + "…"; });
+    }
+    stat.textContent = ok ? "Lijst klaarzetten…" : "Niet alle plaatjes konden worden opgehaald (geen internet?). De lijst komt zonder die plaatjes.";
+    const pa = document.getElementById("printArea"); pa.innerHTML = ""; pa.className = listImg ? "" : "noimg";
+    const d = new Date().toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"});
+    pa.append(el("h1",{}, "Mis ik nog – " + possessive(state.owner)), el("p",{class:"sub"}, nums.length + " Pokémon · " + listScope() + " · " + d));
+    const imgs = [];
+    REGIONS.forEach((r,gi) => {
+      const part = nums.filter(n => DEX[n-1][3]===gi+1); if(!part.length) return;
+      pa.append(el("h2",{}, r + " (" + part.length + ")"));
+      const box = el("div",{class:"pl"});
+      part.forEach(n => {
+        let pic = null;
+        if(listImg){ if(preview[n]){ pic = el("img",{src:preview[n] + "/low.webp",alt:""}); imgs.push(pic); } else pic = el("span",{class:"ph"}); }
+        box.append(el("div",{class:"it"}, el("span",{class:"box"}), pic, el("span",{}, el("span",{class:"no"}, pad(n) + " "), nameOf(n))));
+      });
+      pa.append(box);
+    });
+    // wachten tot de plaatjes er zijn (maximaal 20 seconden)
+    if(imgs.length){
+      stat.textContent = "Plaatjes laden voor de lijst…";
+      await Promise.race([Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))), new Promise(r => setTimeout(r, 20000))]);
+    }
+    stat.textContent = "";
+    prog.hidden = true;
+    window.print();
+  } finally { btn.disabled = false; listBusy = false; }
+}
+window.addEventListener("afterprint", () => { const pa = document.getElementById("printArea"); if(pa) pa.innerHTML = ""; });
+async function copyList(nums){
+  const lines = ["Mis ik nog – " + possessive(state.owner) + " (" + nums.length + ")"];
+  REGIONS.forEach((r,gi) => { const part = nums.filter(n => DEX[n-1][3]===gi+1); if(!part.length) return;
+    lines.push("", r); part.forEach(n => lines.push("☐ " + pad(n) + " " + nameOf(n))); });
+  const text = lines.join("\n");
+  try{ await navigator.clipboard.writeText(text); last = null; toast("Lijst gekopieerd. Plak hem in WhatsApp of een notitie."); }
+  catch(e){
+    const ta = el("textarea",{class:"field",rows:"8",readonly:"",style:"margin-top:12px;font-size:1rem"}); ta.value = text;
+    document.querySelector("#panel .bk").append(el("p",{},"Kopiëren lukte niet automatisch. Houd de tekst hieronder ingedrukt en kies Kopiëren."), ta); ta.select();
+  }
+}
 function closePanel(){ document.getElementById("scrim").hidden = true; panelN = 0; panelMode = ""; if(fromSearch && view==="erbij") document.getElementById("q").focus(); }
 function ownedCids(n){ const s = new Set(); for(const k of Object.keys(state.kaarten[n]||{})){ const p = parseKey(k); if(p.cid) s.add(p.cid); } return s; }
 function choose(c){
@@ -891,6 +998,7 @@ function renderCards(){
 }
 function renderPanel(){
   if(panelMode==="backup") return renderSettings();
+  if(panelMode==="list") return renderList();
   if(panelMode==="owner") return renderOwner();
   const n = panelN, p = document.getElementById("panel");
   const gOld = document.querySelector("#cardsBox .cgrid"), keepScroll = gOld ? gOld.scrollTop : 0, panelScroll = p.scrollTop;
